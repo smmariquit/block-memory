@@ -1,1 +1,1 @@
-rootProject.name = "PersistentBlocks"
+rootProject.name = "BlockMemory"

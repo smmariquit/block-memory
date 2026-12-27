@@ -1,6 +1,6 @@
 name: BlockMemory
-version: '0.1.0'
+version: '${version}'
 main: dev.stimmie.persistentblocks.PersistentBlocks
-description: Saves enchantments, lore, and custom names of blocks when placed!
+description: Restores custom item data when players mine a placed block.
 author: Stimmie
-api-version: '1.20'
+api-version: '1.21.4'

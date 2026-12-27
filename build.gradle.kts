@@ -1,11 +1,9 @@
 plugins {
-    id("java")
-    id("io.papermc.paperweight.userdev") version "1.7.7"
-    id("xyz.jpenilla.run-paper") version "3.0.2" // Allows testing with "gradlew runServer"
+    java
 }
 
 group = "dev.stimmie"
-version = "0.1.0"
+version = "1.0.0"
 
 java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(21))
@@ -16,22 +14,25 @@ repositories {
     maven("https://repo.papermc.io/repository/maven-public/")
 }
 
+val paper = "io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT"
+
 dependencies {
-    // Paper API with Mojang mappings
-    paperweight.paperDevBundle("1.20.4-R0.1-SNAPSHOT")
+    compileOnly(paper)
+    testImplementation(paper)
+    testImplementation(platform("org.junit:junit-bom:5.13.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("org.mockito:mockito-core:5.14.2")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-tasks {
-    assemble {
-        dependsOn(reobfJar)
+tasks.processResources {
+    val pluginVersion = project.version.toString()
+    inputs.property("version", pluginVersion)
+    filesMatching("paper-plugin.yml") {
+        expand("version" to pluginVersion)
     }
+}
 
-    compileJava {
-        options.encoding = Charsets.UTF_8.name()
-        options.release.set(21)
-    }
-    
-    javadoc {
-        options.encoding = Charsets.UTF_8.name()
-    }
+tasks.test {
+    useJUnitPlatform()
 }
