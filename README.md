@@ -37,3 +37,7 @@ The [project page source](docs/index.html) and [wiki pages](wiki/) live in this 
 ## Editing the wiki
 
 Edit the Markdown files in `wiki/`. With Python 3 and Mistune 3 installed, run `python3 scripts/wiki.py` to rebuild the web copy. Serve `docs/` as a static site with `python3 -m http.server 4367 --bind 127.0.0.1 --directory docs`.
+
+## License
+
+BlockMemory 1.1.0 is available under the [MIT License](LICENSE). The fonts in [docs/fonts](docs/fonts/) retain their own licenses.
