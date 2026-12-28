@@ -14,7 +14,6 @@ import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.block.BlockMultiPlaceEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -51,8 +50,9 @@ public final class BlockListener implements Listener {
         Block block = event.getBlockPlaced();
         ItemStack item = event.getItemInHand();
         forget(block);
-        if (!item.hasItemMeta() || item.getType() != block.getType() || !block.getBlockData().isOccluding()
-                || block.getState() instanceof TileState || item.getItemMeta() instanceof BlockStateMeta) {
+        if (event.getPlayer().getGameMode() == GameMode.CREATIVE || item.getType() != block.getType()
+                || !block.getBlockData().isOccluding() || plugin.isPlain(item)
+                || block.getState() instanceof TileState || plugin.hasBlockState(item.getType())) {
             return;
         }
         block.getChunk().getPersistentDataContainer().set(key(plugin, block),
@@ -72,6 +72,9 @@ public final class BlockListener implements Listener {
         Block block = event.getBlock();
         PersistentDataContainer data = block.getChunk().getPersistentDataContainer();
         NamespacedKey key = key(plugin, block);
+        if (!data.has(key, PersistentDataType.BYTE_ARRAY)) {
+            return;
+        }
         byte[] bytes = data.get(key, PersistentDataType.BYTE_ARRAY);
         if (bytes == null) {
             return;
@@ -85,17 +88,17 @@ public final class BlockListener implements Listener {
 
         for (Item drop : event.getItems()) {
             ItemStack stack = drop.getItemStack();
-            if (stack.getType() != event.getBlockState().getType() || stack.getAmount() != 1 || stack.hasItemMeta()) {
+            if (stack.getType() != event.getBlockState().getType() || stack.getAmount() != 1 || !plugin.isPlain(stack)) {
                 continue;
             }
             ItemStack saved;
             try {
                 saved = ItemStack.deserializeBytes(bytes);
-            } catch (IllegalArgumentException ex) {
+            } catch (RuntimeException ex) {
                 plugin.getLogger().warning("Can't restore item at " + key + ". Keeping the original drop.");
                 return;
             }
-            if (saved.getType() == stack.getType() && !(saved.getItemMeta() instanceof BlockStateMeta)) {
+            if (saved != null && saved.getType() == stack.getType() && !plugin.hasBlockState(saved.getType())) {
                 saved.setAmount(1);
                 drop.setItemStack(saved);
             }

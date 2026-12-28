@@ -4,3 +4,4 @@ main: dev.stimmie.persistentblocks.PersistentBlocks
 description: Restores custom item data when players mine a placed block.
 author: Stimmie
 api-version: '1.21.4'
+folia-supported: true

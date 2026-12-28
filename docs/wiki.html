@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BlockMemory wiki | Stimmie</title>
+  <link rel="icon" href="logo.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><a href="./">BlockMemory</a><a href="https://github.com/smmariquit/block-memory">GitHub</a></header>
+  <main class="wiki">
+<section id="Home"><h1>BlockMemory wiki</h1><div><p>Name a block of dirt at an anvil. When you place it and dig it up in Survival, you'll get the named block back.</p>
+<p>BlockMemory works around Mojang bug <a href="https://bugs.mojang.com/browse/MC-209">MC-209</a> on Paper when a supported block drops itself.</p>
+<p>BlockMemory 1.1.0 keeps lore and enchantments too. It also saves custom data from other plugins. If you mine named stone with an ordinary pickaxe, you'll still get cobblestone.</p>
+<ul>
+<li><a href="#Installation">Install BlockMemory</a> and check it with a named block.</li>
+<li><a href="#Behavior">Check which blocks work</a> before you place a valuable item.</li>
+<li><a href="#Troubleshooting">Troubleshoot missing names or drops</a> if the result looks wrong.</li>
+</ul>
+</div></section>
+<section id="Installation"><h2>Installation</h2><div><p>BlockMemory 1.1.0 targets Paper 1.21.4 and Java 21. Players don't need to install anything.</p>
+<ol>
+<li>Download <a href="https://github.com/smmariquit/block-memory/releases/download/v1.1.0/BlockMemory-1.1.0.jar">BlockMemory-1.1.0.jar</a>.</li>
+<li>Stop the server and back up your worlds and plugins.</li>
+<li>Put the JAR in the server's <code>plugins/</code> folder. If you're updating, move the old JAR out of that folder first.</li>
+<li>Start the server. Check the console for <code>Enabling BlockMemory v1.1.0</code> and any errors that follow.</li>
+</ol>
+<p>There are no commands, permissions or settings to configure.</p>
+<h3 id="test-in-survival">Test in Survival</h3>
+<p>Rename one block of dirt to <code>Keepsake</code> at an anvil. Place it and dig it up right away. When you pick up the drop, you should have one block of dirt named <code>Keepsake</code>.</p>
+<p>If you get plain dirt or nothing at all, see <a href="#Troubleshooting">Troubleshooting</a>.</p>
+<h3 id="verify-the-download">Verify the download</h3>
+<p>On Linux, save the <a href="https://github.com/smmariquit/block-memory/releases/download/v1.1.0/BlockMemory-1.1.0.jar.sha256">checksum file</a> beside the JAR. Run this command in the download folder before installation.</p>
+<pre><code class="language-sh">sha256sum -c BlockMemory-1.1.0.jar.sha256
+</code></pre>
+<p>If the check fails, download both files again before you install the plugin.</p>
+<h3 id="upgrading-from-010">Upgrading from 0.1.0</h3>
+<p>Version 0.1.0 declared Paper API 1.20. Check that your server supports the 1.21.4 API before replacing the JAR.</p>
+<p>Both releases use the same coordinate keys in the chunk. Version 1.1.0 doesn't migrate old entries at startup. Try the upgrade on a copy of your world. Mine a named block you placed with the old version and check its name and quantity. A fresh placement alone won't test your old data.</p>
+</div></section>
+<section id="Behavior"><h2>Which blocks work?</h2><div><h3 id="placement">Placement</h3>
+<p>BlockMemory skips blocks placed in Creative. Grass and mycelium can't spread onto tracked dirt.</p>
+<p>Paper must classify the block as occluding (<code>isOccluding()</code>). The item must have custom data and match the material of the placed block. If you place one block from a stack, BlockMemory saves a copy of just that item.</p>
+<p>BlockMemory skips block entities such as chests and shulker boxes, items with <code>BlockStateMeta</code> and placements that change multiple blocks. It can't recover names from blocks you placed before installation.</p>
+<h3 id="drops">Drops</h3>
+<p>BlockMemory replaces the first plain drop that matches both the saved item and the block you broke. That drop must contain exactly one item. It leaves other drops alone.</p>
+<ul>
+<li>Mining named stone with a Silk Touch pickaxe gives you the named stone. Without Silk Touch, you get ordinary cobblestone.</li>
+<li>If another plugin provides a drop with its own metadata, BlockMemory leaves that item alone.</li>
+<li>Breaking a block in Creative or with drops disabled clears the saved item. BlockMemory never creates an extra drop.</li>
+</ul>
+<p>If a protection plugin cancels the break, the block keeps its saved data. If the break succeeds but a plugin cancels the drop, the data is gone.</p>
+<h3 id="movement-and-destruction">Movement and destruction</h3>
+<p>BlockMemory cancels piston movement if any block in the moving group has saved data. It also cancels entity attempts to change a tracked block.</p>
+<p>If fire or an explosion destroys a tracked block, the normal drop rules apply. You lose the saved data.</p>
+<h3 id="world-edits">World edits</h3>
+<p>BlockMemory stores the item in the chunk's persistent data at the block's coordinates. A world editor can replace a block without triggering Paper's placement or break events. The old item data can then survive at those coordinates and apply to a later drop of the same material.</p>
+</div></section>
+<section id="Troubleshooting"><h2>Troubleshooting</h2><div><h3 id="the-plugin-didnt-load">The plugin didn't load</h3>
+<p>Check <code>logs/latest.log</code> for the first error that mentions BlockMemory. Confirm that the server uses Paper and that there's only one BlockMemory JAR in <code>plugins/</code>. Check the Java version in the server startup log, especially if your hosting panel lets you choose between versions.</p>
+<h3 id="the-block-lost-its-name">The block lost its name</h3>
+<p>Try the <a href="#test-in-survival">named dirt test</a> in an area where you can build. If it works, check <a href="#Behavior">which blocks qualify</a>. A block that drops a different material won't return its original name.</p>
+<p>If you see <code>Can't restore item at</code> in the log, BlockMemory couldn't read the saved item. It kept the original drop and cleared the record. Keep the warning and the server version for a bug report.</p>
+<h3 id="nothing-dropped">Nothing dropped</h3>
+<p>Check your game mode and tool. If a plugin changes mining rewards or sends drops directly to your inventory, repeat the test on a separate Paper server with only BlockMemory installed.</p>
+<h3 id="a-piston-stopped-moving">A piston stopped moving</h3>
+<p>Check every block the piston would push or pull. One tracked block stops the whole movement. Mine it with a tool that returns the block itself and replace it with an ordinary block.</p>
+<h3 id="report-a-bug">Report a bug</h3>
+<p><a href="https://github.com/smmariquit/block-memory/issues/new">Open an issue</a> with your Paper build and the versions of Java and BlockMemory you used. Describe how you customized the item and what dropped when you broke the block. Include your tool and game mode. Mention whether you could reproduce it with only BlockMemory installed.</p>
+</div></section>
+  </main>
+  <footer><a href="#Home">Back to top</a><a href="./">Download page</a></footer>
+</body>
+</html>

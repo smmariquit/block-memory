@@ -15,16 +15,23 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockFormEvent;
 import org.bukkit.event.block.BlockMultiPlaceEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockSpreadEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.logging.Logger;
 
 import static org.bukkit.persistence.PersistentDataType.BYTE_ARRAY;
 import static org.mockito.Mockito.*;
@@ -67,7 +74,7 @@ class BlockListenerTest {
         when(block.getBlockData()).thenReturn(blockData);
         when(blockData.isOccluding()).thenReturn(true);
         when(event.getItemInHand()).thenReturn(saved);
-        when(saved.hasItemMeta()).thenReturn(true);
+        when(event.getPlayer()).thenReturn(player);
         return event;
     }
 
@@ -84,7 +91,7 @@ class BlockListenerTest {
     @Test
     void ordinaryReplacementInvalidatesOldItem() {
         BlockPlaceEvent event = placement();
-        when(saved.hasItemMeta()).thenReturn(false);
+        when(plugin.isPlain(saved)).thenReturn(true);
         listener.onBlockPlace(event);
         verify(data).remove(key);
         verify(saved, never()).asOne();
@@ -103,7 +110,7 @@ class BlockListenerTest {
         BlockPlaceEvent event = placement();
         when(block.getState()).thenReturn(mock(TileState.class), state);
         listener.onBlockPlace(event);
-        when(saved.getItemMeta()).thenReturn(mock(BlockStateMeta.class));
+        when(plugin.hasBlockState(Material.DIRT)).thenReturn(true);
         listener.onBlockPlace(event);
         verify(saved, never()).asOne();
     }
@@ -141,6 +148,7 @@ class BlockListenerTest {
         ItemStack stack = mock(ItemStack.class);
         when(stack.getType()).thenReturn(type);
         when(stack.getAmount()).thenReturn(1);
+        when(plugin.isPlain(stack)).thenReturn(true);
         when(entity.getItemStack()).thenReturn(stack);
         return entity;
     }
@@ -224,5 +232,154 @@ class BlockListenerTest {
         protection.onBlockBurn(event);
         verify(data).remove(key);
         verify(block, never()).getWorld();
+    }
+    @Test
+    void grassCannotReplaceNamedDirtButCanSpreadFromIt() {
+        BlockSpreadEvent event = mock(BlockSpreadEvent.class);
+        when(block.getType()).thenReturn(Material.DIRT);
+        when(state.getType()).thenReturn(Material.GRASS_BLOCK);
+        when(event.getNewState()).thenReturn(state);
+        when(event.getBlock()).thenReturn(block);
+        protection.onSpread(event);
+        verify(event).setCancelled(true);
+        verify(event, never()).getSource();
+        when(data.has(key, BYTE_ARRAY)).thenReturn(false);
+        protection.onSpread(event);
+        verify(event, times(1)).setCancelled(true);
+    }
+
+    @Test
+    void fadingCannotChangeTrackedMaterial() {
+        BlockFadeEvent event = mock(BlockFadeEvent.class);
+        when(block.getType()).thenReturn(Material.GRASS_BLOCK);
+        when(event.getBlock()).thenReturn(block);
+        when(event.getNewState()).thenReturn(state);
+        protection.onFade(event);
+        verify(event).setCancelled(true);
+    }
+
+    @Test
+    void sameMaterialFormStillWorks() {
+        BlockFormEvent event = mock(BlockFormEvent.class);
+        when(block.getType()).thenReturn(Material.DIRT);
+        when(event.getBlock()).thenReturn(block);
+        when(event.getNewState()).thenReturn(state);
+        protection.onForm(event);
+        verify(event, never()).setCancelled(anyBoolean());
+    }
+
+    @Test
+    void creativePlacementClearsOldDataWithoutSavingACopy() {
+        BlockPlaceEvent event = placement();
+        when(player.getGameMode()).thenReturn(GameMode.CREATIVE);
+        listener.onBlockPlace(event);
+        verify(data).remove(key);
+        verify(saved, never()).asOne();
+    }
+
+    @Test
+    void ignoresWrongStorageType() {
+        when(data.has(key, BYTE_ARRAY)).thenReturn(false);
+        listener.onBlockDropItem(drops(drop(Material.DIRT)));
+        verify(data, never()).get(key, BYTE_ARRAY);
+        verify(data, never()).remove(key);
+    }
+
+    @Test
+    void malformedDataKeepsTheVanillaDrop() {
+        Item item = drop(Material.DIRT);
+        Logger log = mock(Logger.class);
+        when(plugin.getLogger()).thenReturn(log);
+        try (var stacks = mockStatic(ItemStack.class)) {
+            stacks.when(() -> ItemStack.deserializeBytes(bytes)).thenThrow(new RuntimeException("Invalid NBT"));
+            listener.onBlockDropItem(drops(item));
+        }
+        verify(data).remove(key);
+        verify(log).warning(contains(key.toString()));
+        verify(item, never()).setItemStack(any());
+    }
+
+    @Test
+    void ignoresCustomAndStackedDrops() {
+        Item custom = drop(Material.DIRT);
+        Item stacked = drop(Material.DIRT);
+        ItemStack customStack = custom.getItemStack();
+        when(plugin.isPlain(customStack)).thenReturn(false);
+        when(stacked.getItemStack().getAmount()).thenReturn(2);
+        listener.onBlockDropItem(drops(custom, stacked));
+        verify(data).remove(key);
+        verify(custom, never()).setItemStack(any());
+        verify(stacked, never()).setItemStack(any());
+    }
+
+    @Test
+    void oldRecordCannotReplaceAnotherMaterial() {
+        Item stone = drop(Material.STONE);
+        when(state.getType()).thenReturn(Material.STONE);
+        try (var stacks = mockStatic(ItemStack.class)) {
+            stacks.when(() -> ItemStack.deserializeBytes(bytes)).thenReturn(saved);
+            listener.onBlockDropItem(drops(stone));
+        }
+        verify(data).remove(key);
+        verify(stone, never()).setItemStack(any());
+    }
+
+    @Test
+    void preventsMovementInBothDirectionsAndEntityChanges() {
+        BlockPistonExtendEvent push = mock(BlockPistonExtendEvent.class);
+        BlockPistonRetractEvent pull = mock(BlockPistonRetractEvent.class);
+        EntityChangeBlockEvent change = mock(EntityChangeBlockEvent.class);
+        when(push.getBlocks()).thenReturn(List.of(block));
+        when(pull.getBlocks()).thenReturn(List.of(block));
+        when(change.getBlock()).thenReturn(block);
+        protection.onPistonExtend(push);
+        protection.onPistonRetract(pull);
+        protection.onEntityChangeBlock(change);
+        verify(push).setCancelled(true);
+        verify(pull).setCancelled(true);
+        verify(change).setCancelled(true);
+    }
+    @Test
+    void cancelledPlacementLeavesOldDataAlone() {
+        BlockPlaceEvent event = placement();
+        when(event.isCancelled()).thenReturn(true);
+        listener.onBlockPlace(event);
+        verifyNoInteractions(data);
+    }
+
+    @Test
+    void skipsTransparentAndMismatchedBlocks() {
+        BlockPlaceEvent event = placement();
+        when(block.getBlockData().isOccluding()).thenReturn(false);
+        listener.onBlockPlace(event);
+        when(block.getBlockData().isOccluding()).thenReturn(true);
+        when(block.getType()).thenReturn(Material.GRASS_BLOCK);
+        listener.onBlockPlace(event);
+        verify(saved, never()).asOne();
+        verify(data, times(2)).remove(key);
+    }
+
+    @Test
+    void oldBlockStateItemsCannotBeRestored() {
+        when(plugin.hasBlockState(Material.DIRT)).thenReturn(true);
+        Item item = drop(Material.DIRT);
+        try (var stacks = mockStatic(ItemStack.class)) {
+            stacks.when(() -> ItemStack.deserializeBytes(bytes)).thenReturn(saved);
+            listener.onBlockDropItem(drops(item));
+        }
+        verify(item, never()).setItemStack(any());
+        verify(data).remove(key);
+    }
+
+    @Test
+    void blockExplosionWithDecayOnlyClearsDestroyedBlocks() {
+        BlockExplodeEvent event = mock(BlockExplodeEvent.class);
+        when(event.getExplosionResult()).thenReturn(ExplosionResult.DESTROY_WITH_DECAY);
+        when(event.blockList()).thenReturn(List.of(block));
+        when(event.isCancelled()).thenReturn(true, false);
+        protection.onBlockExplode(event);
+        verifyNoInteractions(data);
+        protection.onBlockExplode(event);
+        verify(data).remove(key);
     }
 }

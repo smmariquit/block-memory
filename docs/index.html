@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BlockMemory for Paper | Stimmie</title>
+  <meta name="description" content="Keep an item's custom name, lore and enchantments when you place a block and mine it again. Download BlockMemory and check which drops work.">
+  <meta property="og:title" content="BlockMemory for Paper">
+  <meta property="og:description" content="Name a block, place it and mine it again. You get the name back when the block drops itself.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/smmariquit/block-memory/main/docs/logo.png">
+  <link rel="icon" href="logo.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#install">Skip to installation</a>
+  <header>
+    <a href="https://minecraft.stimmie.dev/freelance">Stimmie</a>
+    <nav aria-label="Project">
+      <a href="#install">Install</a>
+      <a href="wiki.html">Wiki</a>
+      <a href="https://github.com/smmariquit/block-memory">GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <section class="cover" aria-labelledby="title">
+      <img src="logo.png" alt="" width="240" height="240">
+      <div>
+        <h1 id="title">Block<span>Memory</span></h1>
+        <p>Name a block at an anvil. Place it, then mine it. If the block drops itself, you get its name back. It keeps its lore and enchantments too.</p>
+        <a class="download" href="https://github.com/smmariquit/block-memory/releases/download/v1.1.0/BlockMemory-1.1.0.jar">Download 1.1.0 <span aria-hidden="true">↓</span></a>
+        <small>Paper API 1.21.4 / Java 21</small>
+      </div>
+    </section>
+    <section id="install">
+      <h2>Installation</h2>
+      <div>
+        <p>Stop your Paper server. Put <code>BlockMemory-1.1.0.jar</code> in <code>plugins/</code> and start the server again. There's nothing to configure.</p>
+        <p>To check it in Survival, name a dirt block <em>Keepsake</em> and place it. Dig it up and look in your inventory. You should have one dirt block named <em>Keepsake</em>.</p>
+        <a href="https://github.com/smmariquit/block-memory/releases/download/v1.1.0/BlockMemory-1.1.0.jar.sha256">Get the SHA-256 checksum</a>
+      </div>
+    </section>
+    <section id="drops">
+      <h2>Block drops</h2>
+      <div>
+        <p>Mojang tracks the loss of custom block data in <a href="https://bugs.mojang.com/browse/MC-209">MC-209</a>. BlockMemory saves a copy of the item in the chunk. It restores the original data on the first plain drop of the same material with a stack size of one.</p>
+        <details open>
+          <summary>Why did my named stone lose its name?</summary>
+          <p>A regular pickaxe gives you cobblestone. Use Silk Touch to get stone back. If you already mined it without Silk Touch, the saved name is gone.</p>
+        </details>
+        <details>
+          <summary>Which blocks can I use?</summary>
+          <p>Paper must treat the placed block as occluding. BlockMemory skips block entities like chests and items with stored block state. Placements that change several blocks don't qualify.</p>
+        </details>
+        <details>
+          <summary>Can a piston move my block?</summary>
+          <p>BlockMemory stops pistons from moving tracked blocks and prevents entities from changing them. Fire and explosions can still destroy them. Neither restores the item.</p>
+        </details>
+        <details>
+          <summary>What if another plugin changes the drop?</summary>
+          <p>BlockMemory leaves custom drops alone. It doesn't add a drop in Creative or when a plugin suppresses drops. World editors can bypass Paper events and leave stale data at the old coordinates.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a href="wiki.html#Troubleshooting">Troubleshooting</a>
+    <a href="https://github.com/smmariquit/block-memory/releases/tag/v1.1.0">GitHub release</a>
+    <a href="https://github.com/smmariquit/block-memory/issues/new/choose">Report a bug</a>
+  </footer>
+</body>
+</html>
